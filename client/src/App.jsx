@@ -1,43 +1,64 @@
 
-import { useEffect, useState } from "react";
-import axios from "axios";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate
+} from "react-router-dom";
+
+import { AuthProvider } from "./context/AuthContext";
+
+import ProtectedRoute from "./components/ProtectedRoute";
+
+import Login from "./pages/Login";
+import Dashboard from "./pages/Dashboard";
+
 import "bootstrap/dist/css/bootstrap.min.css";
 
-function App() {
-  const [message, setMessage] = useState("Connecting...");
-  const [connected, setConnected] = useState(false);
 
-  useEffect(() => {
-    axios.get("/api/ping")
-      .then((response) => {
-        setMessage(response.data.message);
-        setConnected(true);
-      })
-      .catch(() => {
-        setMessage("Unable to connect to backend");
-      });
-  }, []);
+function App() {
 
   return (
-    <div className="container py-5">
-      <h1>PEP Brands</h1>
 
-      <h4 className="text-secondary">
-        Purchase Order Management System
-      </h4>
+    <BrowserRouter>
 
-      <hr />
+      <AuthProvider>
 
-      <div
-        className={`alert ${
-          connected ? "alert-success" : "alert-secondary"
-        }`}
-      >
-        {message}
-      </div>
+        <Routes>
 
-      <p>mCaffeine | HYPHEN</p>
-    </div>
+          <Route
+            path="/"
+            element={
+              <Navigate to="/dashboard" replace />
+            }
+          />
+
+          <Route
+            path="/login"
+            element={<Login />}
+          />
+
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="*"
+            element={
+              <Navigate to="/" replace />
+            }
+          />
+
+        </Routes>
+
+      </AuthProvider>
+
+    </BrowserRouter>
   );
 }
 
