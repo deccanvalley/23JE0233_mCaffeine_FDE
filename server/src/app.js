@@ -3,6 +3,7 @@ import express from "express";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import pool from "./config/database.js";
 
 dotenv.config();
 
@@ -13,6 +14,32 @@ app.use(express.json());
 const __dirname = path.dirname(
   fileURLToPath(import.meta.url)
 );
+
+
+app.get("/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    return res.status(200).json({
+      status: "OK",
+      database: "connected"
+    });
+
+  } catch (error) {
+
+    console.error({
+      timestamp: new Date().toISOString(),
+      message: "Health check failed",
+      error: error.message
+    });
+
+    return res.status(503).json({
+      status: "unavailable",
+      database: "disconnected"
+    });
+  }
+});
+
 
 // Temporary endpoint to test connectivity
 app.get("/api/ping", (req, res) => {
