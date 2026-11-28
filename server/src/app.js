@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import pool from "./config/database.js";
 import authRoutes from "./routes/auth.routes.js";
 import { verifyOrigin } from "./middleware/csrf.middleware.js";
+import poRoutes from "./routes/po.routes.js";
 
 dotenv.config();
 
@@ -36,6 +37,10 @@ app.use("/api", verifyOrigin);
 
 // Authentication routes
 app.use("/api/auth", authRoutes);
+
+app.use("/api/auth", authRoutes);
+
+app.use("/api/pos", poRoutes);
 
 
 // Existing test endpoint
@@ -97,25 +102,50 @@ if (process.env.NODE_ENV === "production") {
 }
 
 
-// Global error handler
-app.use((error, req, res, next) => {
 
-  console.error({
-    timestamp: new Date().toISOString(),
-    method: req.method,
-    route: req.path,
-    message: error.message
-  });
+app.use((error, req, res, next) => {
 
   if (res.headersSent) {
     return next(error);
   }
 
-  if (error.type === "entity.parse.failed") {
-    return res.status(400).json({
-      message: "Invalid request body"
+  console.error({
+    timestamp: new Date().toISOString(),
+    method: req.method,
+    route: req.path,
+    userId: req.user?.id,
+    message: error.message
+  });
+
+
+  // Duplicate purchase order number
+  if (
+    error.code === "23505" &&
+    error.constraint === "orders_po_number_key"
+  ) {
+    return res.status(409).json({
+      message: "A PO with this number already exists"
     });
   }
+
+
+  // Multer file size error
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({
+      message: "PDF must not exceed 5 MB"
+    });
+  }
+
+
+  if (
+    error.name === "MulterError" ||
+    error.type === "entity.parse.failed"
+  ) {
+    return res.status(400).json({
+      message: "Invalid request data"
+    });
+  }
+
 
   if (error.type === "entity.too.large") {
     return res.status(413).json({
@@ -123,6 +153,17 @@ app.use((error, req, res, next) => {
     });
   }
 
+
+  // Known application error
+  if (error.statusCode) {
+    return res.status(error.statusCode).json({
+      message: error.message,
+      details: error.details ?? undefined
+    });
+  }
+
+
+  // Unexpected server error
   return res.status(500).json({
     message: "Something went wrong. Please try again."
   });

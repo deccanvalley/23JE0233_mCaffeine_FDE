@@ -1,4 +1,3 @@
-
 import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 
@@ -10,7 +9,8 @@ const supabase = createClient(
   {
     auth: {
       persistSession: false,
-      autoRefreshToken: false
+      autoRefreshToken: false,
+      detectSessionInUrl: false
     }
   }
 );
