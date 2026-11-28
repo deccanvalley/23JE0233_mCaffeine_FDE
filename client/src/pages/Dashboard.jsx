@@ -104,11 +104,11 @@ export default function Dashboard() {
 
           {hasRole("creator") && (
             <Link
-              to="/pos/new"
-              className="btn btn-dark"
-            >
-              + Create PO
-            </Link>
+            to="/pos/upload"
+            className="btn btn-dark"
+          >
+            + Upload PO
+          </Link>
           )}
 
         </div>

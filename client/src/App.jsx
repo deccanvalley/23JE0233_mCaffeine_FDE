@@ -18,6 +18,8 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import CreatePO from "./pages/CreatePO";
 import PODetails from "./pages/PODetails";
 
+import UploadPO from "./pages/UploadPO";
+
 
 function App() {
 
@@ -71,6 +73,15 @@ function App() {
             element={
               <ProtectedRoute roles={["creator", "approver"]}>
                 <PODetails />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/pos/upload"
+            element={
+              <ProtectedRoute roles={["creator"]}>
+                <UploadPO />
               </ProtectedRoute>
             }
           />

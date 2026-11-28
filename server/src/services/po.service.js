@@ -140,14 +140,34 @@ async function insertLineItems(db, orderId, items) {
 
 
 // Create a new purchase order draft
-export async function createOrder(user, input, file) {
+
+export async function createOrder(
+  user,
+  input,
+  file,
+  extractionMethod = "manual"
+) {
+
   const data = parseDraft(input);
+
+  if (
+    !["manual", "text_layer"].includes(extractionMethod)
+  ) {
+    throw new AppError(
+      "Invalid extraction method",
+      400
+    );
+  }
 
   const orderId = randomUUID();
 
-  const pdfPath = await uploadPDF(orderId, file);
+  const pdfPath = await uploadPDF(
+    orderId,
+    file
+  );
 
   try {
+
     return await transaction(async db => {
 
       const result = await db.query(
@@ -161,8 +181,9 @@ export async function createOrder(user, input, file) {
           pdf_path,
           extraction_method
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'manual')
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
         RETURNING *`,
+
         [
           orderId,
           data.po_number,
@@ -170,7 +191,8 @@ export async function createOrder(user, input, file) {
           data.vendor_name,
           data.document_total_paise,
           user.id,
-          pdfPath
+          pdfPath,
+          extractionMethod
         ]
       );
 
@@ -182,15 +204,22 @@ export async function createOrder(user, input, file) {
 
       return {
         order: result.rows[0],
-        validation: validatePO(data, data.line_items)
+
+        validation: validatePO(
+          data,
+          data.line_items
+        )
       };
     });
 
   } catch (error) {
+
     await removePDF(pdfPath);
+
     throw error;
   }
 }
+
 
 
 // List purchase orders based on role

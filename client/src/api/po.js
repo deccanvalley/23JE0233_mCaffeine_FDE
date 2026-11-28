@@ -34,5 +34,16 @@ export const poApi = {
     api.post(`/pos/${id}/approve`),
 
   reject: (id, reason) =>
-    api.post(`/pos/${id}/reject`, { reason })
+    api.post(`/pos/${id}/reject`, { reason }),
+
+  upload: (file) => {
+
+  const formData = new FormData();
+
+  formData.append("pdf", file);
+
+  return api.post("/pos/upload", formData);
+}
+
+
 };

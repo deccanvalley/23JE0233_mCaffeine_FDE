@@ -17,8 +17,9 @@ const emptyItem = {
 export default function POForm({
   initial = {},
   onSave,
-  requirePDF = false
-}) {
+  requirePDF = false,
+  validationErrors = []
+}){
 
   const [form, setForm] = useState({
     po_number: initial.po_number ?? "",
@@ -42,6 +43,27 @@ export default function POForm({
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const [fieldErrors, setFieldErrors] =
+  useState(validationErrors);
+
+  
+
+function getFieldError(field) {
+
+  return fieldErrors.find(
+    error => error.field === field
+  )?.message;
+}
+
+function clearFieldError(field) {
+
+  setFieldErrors(previous =>
+    previous.filter(
+      error => error.field !== field
+    )
+  );
+}
 
 
   function changeField(event) {
@@ -137,29 +159,49 @@ export default function POForm({
 
         <div className="row g-3">
 
-          {[
+                    {[
             ["po_number", "PO number", "text"],
             ["po_date", "PO date", "date"],
             ["vendor_name", "Vendor name", "text"],
             ["document_total", "Document total (₹)", "text"]
-          ].map(([name, label, type]) => (
+          ].map(([name, label, type]) => {
+            const serverField =
+              name === "document_total"
+                ? "document_total_paise"
+                : name;
 
-            <div className="col-md-6" key={name}>
+            const message = getFieldError(serverField);
 
-              <label className="form-label">
-                {label}
-              </label>
+            return (
+              <div className="col-md-6" key={name}>
 
-              <input
-                className="form-control"
-                name={name}
-                type={type}
-                value={form[name]}
-                onChange={changeField}
-              />
+                <label className="form-label">
+                  {label}
+                </label>
 
-            </div>
-          ))}
+                <input
+                  className={`form-control ${
+                    message ? "is-invalid" : ""
+                  }`}
+                  name={name}
+                  type={type}
+                  value={form[name]}
+                  onChange={event => {
+                    changeField(event);
+                    clearFieldError(serverField);
+                  }}
+                />
+
+                {message && (
+                  <div className="invalid-feedback">
+                    {message}
+                  </div>
+                )}
+
+              </div>
+            );
+          })}
+
 
           {requirePDF && (
             <div className="col-12">
@@ -210,48 +252,72 @@ export default function POForm({
 
                 <tr key={index}>
 
-                  {Object.keys(emptyItem).map(field => (
+                  {Object.keys(emptyItem).map(field => {
+                    const serverField =
+                      field === "line_total"
+                        ? `line_items.${index}.line_total_paise`
+                        : field === "unit_price"
+                          ? `line_items.${index}.unit_price_paise`
+                          : `line_items.${index}.${field}`;
 
-                    <td key={field}>
+                    return (
+                      <td key={field}>
 
-                      <input
-                        className="form-control"
-                        type={
-                          field === "quantity"
-                            ? "number"
-                            : "text"
-                        }
-                        min={
-                          field === "quantity"
-                            ? 1
-                            : undefined
-                        }
-                        value={item[field]}
-                        onChange={e =>
-                          changeItem(
-                            index,
-                            field,
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
+                        <input
+                          className={`form-control ${
+                            getFieldError(serverField)
+                              ? "is-invalid"
+                              : ""
+                          }`}
+                          type={
+                            field === "quantity"
+                              ? "number"
+                              : "text"
+                          }
+                          min={
+                            field === "quantity"
+                              ? 1
+                              : undefined
+                          }
+                          value={item[field]}
+                          onChange={e => {
+                            changeItem(
+                              index,
+                              field,
+                              e.target.value
+                            );
+                            clearFieldError(serverField);
+                          }}
+                          required
+                        />
 
-                    </td>
+                        {getFieldError(serverField) && (
+                          <div className="invalid-feedback">
+                            {getFieldError(serverField)}
+                          </div>
+                        )}
 
-                  ))}
+                      </td>
+                    );
+                  })}
 
                   <td>
                     <button
                       type="button"
                       className="btn btn-outline-danger btn-sm"
-                      onClick={() =>
+                      onClick={() => {
                         setItems(previous =>
                           previous.filter(
                             (_, i) => i !== index
                           )
-                        )
-                      }
+                        );
+                        setFieldErrors(previous =>
+                          previous.filter(
+                            error =>
+                              !error.field.startsWith("line_items.")
+                          )
+                        );
+                      }}
                     >
                       Remove
                     </button>
@@ -268,15 +334,22 @@ export default function POForm({
         <button
           type="button"
           className="btn btn-outline-secondary align-self-start"
-          onClick={() =>
+          onClick={() => {
             setItems(previous => [
               ...previous,
               { ...emptyItem }
-            ])
-          }
+            ]);
+            setFieldErrors(previous =>
+              previous.filter(
+                error =>
+                  !error.field.startsWith("line_items.")
+              )
+            );
+          }}
         >
           + Add line item
         </button>
+
 
       </div>
 

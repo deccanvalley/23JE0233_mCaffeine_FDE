@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import {
   Link,
   useParams,
-  useNavigate
+  useNavigate,
+  useLocation
 } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
@@ -34,21 +35,63 @@ export default function PODetails() {
     setData(response.data);
   }
 
+  const location = useLocation();
+
+  const extractionWarnings =
+    location.state?.extractionWarnings || [];
+
 
   useEffect(() => {
 
-    setData(null);
-    setError("");
-    setEditing(false);
+  let active = true;
 
-    loadOrder().catch(error => {
-      setError(
-        error.response?.data?.message ||
-        "Unable to load purchase order"
-      );
-    });
+  setData(null);
+  setError("");
+  setEditing(false);
+  setRejecting(false);
+  setReason("");
 
-  }, [id]);
+  async function initialize() {
+
+    try {
+
+      const response = await poApi.details(id);
+
+      if (!active) return;
+
+      setData(response.data);
+
+      const order = response.data.order;
+
+      const editable =
+        order.created_by === user.id &&
+        user.roles.includes("creator") &&
+        ["DRAFT", "REJECTED"].includes(order.status);
+
+      if (location.state?.review && editable) {
+        setEditing(true);
+      }
+
+    } catch (error) {
+
+      if (active) {
+
+        setError(
+          error.response?.data?.message ||
+          "Unable to load purchase order"
+        );
+
+      }
+    }
+  }
+
+  initialize();
+
+  return () => {
+    active = false;
+  };
+
+}, [id, location.key, user.id]);
 
 
   async function performAction(action) {
@@ -152,6 +195,41 @@ export default function PODetails() {
         </div>
       )}
 
+      {order.extraction_method === "manual" && (
+
+        <div className="alert alert-warning">
+
+          Automatic extraction was not used.
+
+          Please verify or enter the purchase
+          order details using the original PDF.
+
+        </div>
+
+      )}
+
+      {order.extraction_method === "text_layer" && (
+
+        <div className="alert alert-info">
+
+          Details extracted from the PDF text layer.
+
+          Please verify all fields before submission.
+
+        </div>
+
+      )}
+
+      {extractionWarnings.length > 0 && (
+
+        <div className="alert alert-warning">
+
+          {extractionWarnings.map((warning, index) => (
+            <div key={index}>{warning}</div>
+          ))}
+
+        </div>
+      )}
 
       <a
         href={`/api/pos/${id}/pdf`}
@@ -168,6 +246,7 @@ export default function PODetails() {
         <>
           <POForm
             initial={{ ...order, line_items }}
+            validationErrors={validation.errors}
             onSave={handleSave}
           />
 

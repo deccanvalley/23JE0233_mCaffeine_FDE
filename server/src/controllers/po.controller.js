@@ -1,7 +1,9 @@
 
 import * as poService from "../services/po.service.js";
 import AppError from "../utils/AppError.js";
-
+import {
+  extractPurchaseOrder
+} from "../services/pdf.service.js";
 
 // Create a draft
 export async function create(req, res, next) {
@@ -147,3 +149,63 @@ export async function pdf(req, res, next) {
     next(error);
   }
 }
+
+
+export async function uploadAndExtract(req, res, next) {
+
+  try {
+
+    if (!req.file) {
+      throw new AppError(
+        "Please upload a PDF file",
+        400
+      );
+    }
+
+    // Validate PDF signature before parsing
+    const signature = req.file.buffer
+      .subarray(0, 5)
+      .toString();
+
+    if (signature !== "%PDF-") {
+      throw new AppError(
+        "Invalid PDF file",
+        400
+      );
+    }
+
+
+    // Extract structured purchase order data
+    const extracted = await extractPurchaseOrder(
+      req.file.buffer
+    );
+
+
+    // Reuse existing PO creation service
+    const result = await poService.createOrder(
+      req.user,
+      extracted.data,
+      req.file,
+      extracted.extraction_method
+    );
+
+
+    return res.status(201).json({
+
+      ...result,
+
+      extraction_method:
+        extracted.extraction_method,
+
+      extraction_warnings:
+        extracted.warnings
+
+    });
+
+  } catch (error) {
+
+    next(error);
+
+  }
+}
+

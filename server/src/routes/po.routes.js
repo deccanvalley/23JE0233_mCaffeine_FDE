@@ -17,6 +17,13 @@ const router = express.Router();
 // Every PO route requires authentication
 router.use(requireAuth);
 
+router.post(
+  "/upload",
+  requireRole("creator"),
+  upload.single("pdf"),
+  controller.uploadAndExtract
+);
+
 
 // List purchase orders
 router.get(
