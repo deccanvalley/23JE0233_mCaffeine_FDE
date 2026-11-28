@@ -1,25 +1,67 @@
 
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
+import { poApi } from "../api/po";
+import POTable from "../components/POTable";
 
 export default function Dashboard() {
 
-  const { user, logout, hasRole } = useAuth();
+  const { user, hasRole, logout } = useAuth();
 
   const navigate = useNavigate();
 
+  const [view, setView] = useState(
+    hasRole("creator") ? "mine" : "approvals"
+  );
+
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
 
+  useEffect(() => {
+
+    let active = true;
+
+    async function loadOrders() {
+
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await poApi.list(view);
+
+        if (active) {
+          setOrders(response.data.orders);
+        }
+
+      } catch (error) {
+        if (active) {
+          setError(
+            error.response?.data?.message ||
+            "Unable to load purchase orders"
+          );
+        }
+
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadOrders();
+
+    return () => {
+      active = false;
+    };
+
+  }, [view]);
+
+
   async function handleLogout() {
-
-    setError("");
-
     try {
       await logout();
-
       navigate("/login", { replace: true });
 
     } catch {
@@ -37,7 +79,7 @@ export default function Dashboard() {
           PEP Brands
         </span>
 
-        <div className="d-flex align-items-center gap-3">
+        <div className="d-flex gap-3 align-items-center">
 
           <span className="text-white">
             {user.username}
@@ -51,11 +93,57 @@ export default function Dashboard() {
           </button>
 
         </div>
-
       </nav>
 
 
       <div className="container py-4">
+
+        <div className="d-flex justify-content-between mb-4">
+
+          <h2>Purchase orders</h2>
+
+          {hasRole("creator") && (
+            <Link
+              to="/pos/new"
+              className="btn btn-dark"
+            >
+              + Create PO
+            </Link>
+          )}
+
+        </div>
+
+
+        <div className="btn-group mb-4">
+
+          {hasRole("creator") && (
+            <button
+              className={
+                view === "mine"
+                  ? "btn btn-dark"
+                  : "btn btn-outline-dark"
+              }
+              onClick={() => setView("mine")}
+            >
+              My purchase orders
+            </button>
+          )}
+
+          {hasRole("approver") && (
+            <button
+              className={
+                view === "approvals"
+                  ? "btn btn-dark"
+                  : "btn btn-outline-dark"
+              }
+              onClick={() => setView("approvals")}
+            >
+              Approval queue
+            </button>
+          )}
+
+        </div>
+
 
         {error && (
           <div className="alert alert-danger">
@@ -63,77 +151,12 @@ export default function Dashboard() {
           </div>
         )}
 
-        <h2>Welcome, {user.username}</h2>
-
-        <div className="mb-4">
-
-          {user.roles.map(role => (
-            <span
-              key={role}
-              className="badge bg-secondary me-2"
-            >
-              {role.toUpperCase()}
-            </span>
-          ))}
-
-        </div>
-
-
-        <div className="row g-3">
-
-          {hasRole("creator") && (
-
-            <div className="col-md-6">
-
-              <div className="card shadow-sm p-4">
-
-                <h4>My Purchase Orders</h4>
-
-                <p className="text-muted">
-                  Create, edit and submit your POs.
-                </p>
-
-                <button
-                  className="btn btn-dark"
-                  disabled
-                >
-                  Upload PO — Coming next
-                </button>
-
-              </div>
-
-            </div>
-          )}
-
-
-          {hasRole("approver") && (
-
-            <div className="col-md-6">
-
-              <div className="card shadow-sm p-4">
-
-                <h4>Approval Queue</h4>
-
-                <p className="text-muted">
-                  Review submitted purchase orders.
-                </p>
-
-                <button
-                  className="btn btn-dark"
-                  disabled
-                >
-                  Review POs — Coming next
-                </button>
-
-              </div>
-
-            </div>
-          )}
-
-        </div>
+        {loading
+          ? <p>Loading purchase orders...</p>
+          : !error && <POTable orders={orders} />
+        }
 
       </div>
-
     </div>
   );
 }

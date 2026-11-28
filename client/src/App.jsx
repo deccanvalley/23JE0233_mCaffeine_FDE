@@ -15,6 +15,9 @@ import Dashboard from "./pages/Dashboard";
 
 import "bootstrap/dist/css/bootstrap.min.css";
 
+import CreatePO from "./pages/CreatePO";
+import PODetails from "./pages/PODetails";
+
 
 function App() {
 
@@ -51,6 +54,24 @@ function App() {
             path="*"
             element={
               <Navigate to="/" replace />
+            }
+          />
+
+          <Route
+            path="/pos/new"
+            element={
+              <ProtectedRoute roles={["creator"]}>
+                <CreatePO />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/pos/:id"
+            element={
+              <ProtectedRoute roles={["creator", "approver"]}>
+                <PODetails />
+              </ProtectedRoute>
             }
           />
 
